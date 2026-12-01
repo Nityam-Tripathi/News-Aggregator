@@ -49,3 +49,15 @@ class SecurityTests(unittest.TestCase):
         response = self.client.post("/ingest", headers={"X-Admin-Key": "test-only"})
         self.assertEqual(response.status_code, 503)
         session.assert_not_called()
+
+    @patch.dict("os.environ", {"INGEST_ADMIN_KEY":"test-only", "FED_CONTENT_ENRICH_ENABLED":"true"})
+    @patch.object(main, "SessionLocal")
+    def test_enrich_rejects_unauthorized(self, session):
+        self.assertEqual(self.client.post("/enrich").status_code,403)
+        session.assert_not_called()
+
+    @patch.dict("os.environ", {"INGEST_ADMIN_KEY":"test-only", "FED_CONTENT_ENRICH_ENABLED":"false"})
+    @patch.object(main, "SessionLocal")
+    def test_enrich_disabled(self, session):
+        self.assertEqual(self.client.post("/enrich",headers={"X-Admin-Key":"test-only"}).status_code,503)
+        session.assert_not_called()

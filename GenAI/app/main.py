@@ -101,6 +101,27 @@ def ingest(x_admin_key: str = Header(default="")):
         db.close()
 
 
+@app.post("/enrich")
+def enrich(x_admin_key: str = Header(default=""), after_id: int = Query(0, ge=0),
+           limit: int = Query(3, ge=1, le=3)):
+    admin_key = os.getenv("INGEST_ADMIN_KEY")
+    if not admin_key:
+        raise HTTPException(status_code=503, detail="Manual enrichment is disabled")
+    if not compare_digest(x_admin_key.encode("utf-8"), admin_key.encode("utf-8")):
+        raise HTTPException(status_code=403, detail="Forbidden")
+    if os.getenv("FED_CONTENT_ENRICH_ENABLED", "false").lower() != "true":
+        raise HTTPException(status_code=503, detail="Official content enrichment is disabled")
+    from .content_enrichment import enrich_stored_articles
+    db = SessionLocal()
+    try:
+        result = enrich_stored_articles(db, after_id, limit)
+        if result["status"] == "busy":
+            raise HTTPException(status_code=409, detail="An enrichment job is already running")
+        return result
+    finally:
+        db.close()
+
+
 # Per-process limits; use a shared store for multi-worker deployments.
 _rate_lock = Lock()
 _rate_buckets = {}

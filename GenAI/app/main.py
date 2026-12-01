@@ -88,9 +88,12 @@ def ingest(x_admin_key: str = Header(default="")):
         raise HTTPException(status_code=503, detail='Manual ingestion is disabled')
     if not compare_digest(x_admin_key.encode('utf-8'), admin_key.encode('utf-8')):
         raise HTTPException(status_code=403, detail='Forbidden')
+    articles = fetch_news()
+    if not articles:
+        raise HTTPException(status_code=503, detail="No news available from configured providers")
     db = SessionLocal()
     try:
-        return {"message": "News ingestion complete", **ingest_articles(db, fetch_news())}
+        return {"message": "News ingestion complete", **ingest_articles(db, articles)}
     except Exception:
         db.rollback()
         raise

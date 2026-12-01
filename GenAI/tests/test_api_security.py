@@ -41,3 +41,11 @@ class SecurityTests(unittest.TestCase):
         self.assertEqual(response.json()["schema_revision"], main.EXPECTED_REVISION)
         verify.side_effect = RuntimeError("offline")
         self.assertEqual(self.client.get("/ready").status_code, 503)
+
+    @patch.dict("os.environ", {"INGEST_ADMIN_KEY": "test-only"})
+    @patch.object(main, "SessionLocal")
+    @patch.object(main, "fetch_news", return_value=[])
+    def test_ingest_empty_reports_unavailable(self, fetch, session):
+        response = self.client.post("/ingest", headers={"X-Admin-Key": "test-only"})
+        self.assertEqual(response.status_code, 503)
+        session.assert_not_called()

@@ -12,7 +12,7 @@ from contextlib import aclosing
 from .models import Base, NewsArticle
 from .news_fetcher import fetch_news, fetch_news_query
 from .embeddings import generate_embedding
-from .rag_pipeline import generate_answer, stream_answer, model_name, PROMPT_VERSION
+from .rag_pipeline import generate_answer, stream_answer, model_name, PROMPT_VERSION, correct_answer, correct_answer_async
 from .hybrid import search_articles
 from .scheduler import start_scheduler, stop_scheduler 
 
@@ -169,44 +169,82 @@ def prepare_answer(query):
     finally:
         db.close()
 
+
+# Use the configured Uvicorn logger so INFO diagnostics appear in hosted logs.
+# Only bounded status codes and timings; no raw answers, context or credentials.
+answer_logger = logging.getLogger("uvicorn.error").getChild("insightstream.answer")
+
+def correction_enabled():
+    return os.getenv("ANSWER_CORRECTION_ENABLED", "false").strip().lower() == "true"
+
+def log_answer(endpoint, cache_status, quality, retried, started):
+    answer_logger.info("answer_result endpoint=%s cache=%s quality=%s retried=%s elapsed_ms=%.1f",
+                       endpoint, cache_status, quality, retried, (monotonic()-started)*1000)
+
 @app.get("/ask", dependencies=[Depends(limit_search)])
 def ask(query: str = Query(..., min_length=1, max_length=500)):
+    started = monotonic()
     query, context, sources = prepare_answer(query)
     if not sources:
-        return {"query":query,"answer":NO_RESULTS,"sources":[]}
+        log_answer("json", "bypass", "no_results", False, started)
+        return {"query":query,"answer":NO_RESULTS,"sources":[],"quality":"no_results","cache":"bypass","retried":False}
     key = cache_key(query, context, sources, model_name(), PROMPT_VERSION)
     answer = answer_cache.get(key)
+    cache_status = "hit" if answer is not None else "miss"
+    retried = False
     if answer is None:
         try:
             answer = generate_answer(query, context)
         except Exception:
-            logger.warning("Answer generation failed")
+            answer_logger.warning("answer_generation_failed endpoint=json")
             raise HTTPException(status_code=503, detail="Answer generation temporarily unavailable")
         quality = assess_answer(answer, context, len(sources))
         if not quality.accepted:
-            logger.info("Answer evidence screening flagged: %s", quality.issues)
-            return {"query":query,"answer":FALLBACK,"sources":sources,"quality":"flagged"}
+            answer_logger.info("answer_screening endpoint=json attempt=1 issues=%s", quality.issues)
+            if correction_enabled():
+                retried = True
+                try:
+                    answer = correct_answer(query, context, quality.issues)
+                    quality = assess_answer(answer, context, len(sources))
+                    if not quality.accepted:
+                        answer_logger.info("answer_screening endpoint=json attempt=2 issues=%s", quality.issues)
+                except Exception:
+                    answer_logger.warning("answer_correction_failed endpoint=json")
+            if not quality.accepted:
+                log_answer("json", cache_status, "flagged", retried, started)
+                return {"query":query,"answer":FALLBACK,"sources":sources,"quality":"flagged","cache":cache_status,"retried":retried}
         if quality.status == "screened":
             answer_cache.put(key, answer)
-    return {"query":query,"answer":answer,"sources":sources,
-            "quality":assess_answer(answer, context, len(sources)).status}
+    else:
+        quality = assess_answer(answer, context, len(sources))
+        # A cached answer still has to satisfy the current screening policy.
+        if not quality.accepted:
+            answer = FALLBACK
+    log_answer("json", cache_status, quality.status, retried, started)
+    return {"query":query,"answer":answer,"sources":sources,"quality":quality.status,
+            "cache":cache_status,"retried":retried}
 
 def sse(event, data):
     return f"event: {event}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 async def answer_events(query, context, sources):
+    started = monotonic()
     yield sse("sources", sources)
     if not sources:
         yield sse("delta", {"text":NO_RESULTS})
-        yield sse("done", {})
+        log_answer("sse", "bypass", "no_results", False, started)
+        yield sse("done", {"quality":"no_results","cache":"bypass","retried":False})
         return
     key = cache_key(query, context, sources, model_name(), PROMPT_VERSION)
     cached = answer_cache.get(key)
     if cached is not None:
-        yield sse("delta", {"text":cached})
-        yield sse("done", {})
+        quality = assess_answer(cached, context, len(sources))
+        yield sse("delta", {"text":cached if quality.accepted else FALLBACK})
+        log_answer("sse", "hit", quality.status, False, started)
+        yield sse("done", {"quality":quality.status,"cache":"hit","retried":False})
         return
     parts = []
+    retried = False
     try:
         async with aclosing(stream_answer(query, context)) as stream:
             async for delta in stream:
@@ -217,13 +255,26 @@ async def answer_events(query, context, sources):
             raise ValueError("Empty answer stream")
         quality = assess_answer(answer, context, len(sources))
         if not quality.accepted:
-            logger.info("Stream evidence screening flagged: %s", quality.issues)
+            answer_logger.info("answer_screening endpoint=sse attempt=1 issues=%s", quality.issues)
+            # Remove the unverified draft immediately. Never stream a retry draft.
             yield sse("replace", {"text":FALLBACK})
-        elif quality.status == "screened":
+            if correction_enabled():
+                retried = True
+                try:
+                    answer = await correct_answer_async(query, context, quality.issues)
+                    quality = assess_answer(answer, context, len(sources))
+                    if quality.accepted:
+                        yield sse("replace", {"text":answer})
+                    else:
+                        answer_logger.info("answer_screening endpoint=sse attempt=2 issues=%s", quality.issues)
+                except Exception:
+                    answer_logger.warning("answer_correction_failed endpoint=sse")
+        if quality.status == "screened":
             answer_cache.put(key, answer)
-        yield sse("done", {"quality":quality.status})
+        log_answer("sse", "miss", quality.status, retried, started)
+        yield sse("done", {"quality":quality.status,"cache":"miss","retried":retried})
     except Exception:
-        logger.warning("Answer streaming failed")
+        answer_logger.warning("answer_streaming_failed")
         yield sse("error", {"message":"Answer generation interrupted. Please retry."})
 
 @app.get("/ask/stream", dependencies=[Depends(limit_search)])

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-PROMPT_VERSION = 'news-citations-v3'
+PROMPT_VERSION = 'news-citations-v4'
 
 def model_name():
     return os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant').strip()
@@ -59,3 +59,38 @@ async def stream_answer(query, context):
                 raise ValueError("Incomplete answer stream")
         finally:
             await stream.close()
+
+def correction_options(query, context, issues):
+    """Regenerate from evidence, never feed a rejected draft back to the model."""
+    options = completion_options(query, context)
+    options["messages"][0]["content"] += (
+        " This is a corrective attempt after deterministic evidence screening. "
+        "Use the shortest directly supported answer; prefer a complete verbatim "
+        "sentence or clause from a single cited source. Preserve all qualifications "
+        "including at-or-below, exceptions, units, and effective dates. "
+        "Do not include a fact just because the same number occurs elsewhere. "
+        "Use one citation suffix per claim. Abstain if the answer is not supported."
+    )
+    options["messages"][1]["content"] = json.dumps({
+        "question": query, "news_context": context,
+        "screening_issue_codes": list(issues)[:20],
+    })
+    options["temperature"] = 0.0
+    options["max_tokens"] = 400
+    return options
+
+def _corrected_text(response):
+    if response.choices[0].finish_reason != "stop":
+        raise ValueError("Incomplete correction")
+    answer = response.choices[0].message.content
+    if not answer or not answer.strip():
+        raise ValueError("Empty correction")
+    return answer
+
+def correct_answer(query, context, issues):
+    with Groq(api_key=os.getenv("GROQ_API_KEY"), timeout=12.0, max_retries=0) as client:
+        return _corrected_text(client.chat.completions.create(**correction_options(query, context, issues)))
+
+async def correct_answer_async(query, context, issues):
+    async with AsyncGroq(api_key=os.getenv("GROQ_API_KEY"), timeout=12.0, max_retries=0) as client:
+        return _corrected_text(await client.chat.completions.create(**correction_options(query, context, issues)))

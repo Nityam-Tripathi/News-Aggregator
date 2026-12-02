@@ -5,6 +5,7 @@ from .database import engine, SessionLocal
 from .deployment import verify_deployment, EXPECTED_REVISION
 from .ingestion import ingest_articles
 from .answer_cache import answer_cache, cache_key
+from .extractive_fallback import extractive_excerpt
 from .answer_quality import assess_answer, evidence_context, FALLBACK
 from fastapi.responses import StreamingResponse
 import json
@@ -177,6 +178,11 @@ answer_logger = logging.getLogger("uvicorn.error").getChild("insightstream.answe
 def correction_enabled():
     return os.getenv("ANSWER_CORRECTION_ENABLED", "false").strip().lower() == "true"
 
+def try_excerpt(query, context, sources, quality):
+    if os.getenv("ANSWER_EXTRACTIVE_ENABLED", "false").strip().lower() != "true":
+        return None
+    return extractive_excerpt(query, context, len(sources), quality.issues)
+
 def log_answer(endpoint, cache_status, quality, retried, started):
     answer_logger.info("answer_result endpoint=%s cache=%s quality=%s retried=%s elapsed_ms=%.1f",
                        endpoint, cache_status, quality, retried, (monotonic()-started)*1000)
@@ -201,6 +207,11 @@ def ask(query: str = Query(..., min_length=1, max_length=500)):
         quality = assess_answer(answer, context, len(sources))
         if not quality.accepted:
             answer_logger.info("answer_screening endpoint=json attempt=1 issues=%s", quality.issues)
+            excerpt = try_excerpt(query, context, sources, quality)
+            if excerpt is not None:
+                log_answer("json", cache_status, "extractive", False, started)
+                return {"query":query,"answer":excerpt,"sources":sources,"quality":"extractive",
+                        "cache":cache_status,"retried":False}
             if correction_enabled():
                 retried = True
                 try:
@@ -258,6 +269,12 @@ async def answer_events(query, context, sources):
             answer_logger.info("answer_screening endpoint=sse attempt=1 issues=%s", quality.issues)
             # Remove the unverified draft immediately. Never stream a retry draft.
             yield sse("replace", {"text":FALLBACK})
+            excerpt = try_excerpt(query, context, sources, quality)
+            if excerpt is not None:
+                yield sse("replace", {"text":excerpt})
+                log_answer("sse", "miss", "extractive", False, started)
+                yield sse("done", {"quality":"extractive","cache":"miss","retried":False})
+                return
             if correction_enabled():
                 retried = True
                 try:

@@ -5,7 +5,7 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-PROMPT_VERSION = 'news-citations-v4'
+PROMPT_VERSION = 'news-citations-v5'
 
 def model_name():
     return os.getenv('GROQ_MODEL', 'llama-3.1-8b-instant').strip()

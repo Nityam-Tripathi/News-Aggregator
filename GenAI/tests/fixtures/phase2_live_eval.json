@@ -1,0 +1,144 @@
+{
+  "cases": [
+    {
+      "id": "q01",
+      "kind": "supported",
+      "query": "In the November 25 Federal Reserve release, what dollar threshold applies to consumer credit transactions and leases in 2027 under Regulation Z and Regulation M?",
+      "expected": "$76,300 or less",
+      "source_suffix": "bcreg20261125b.htm"
+    },
+    {
+      "id": "q02",
+      "kind": "supported",
+      "query": "What were the previous and new higher-priced mortgage loan appraisal exemption thresholds?",
+      "expected": "$34,200 to $35,500",
+      "source_suffix": "bcreg20261125a.htm"
+    },
+    {
+      "id": "q03",
+      "kind": "supported",
+      "query": "When does the 2027 higher-priced mortgage loan appraisal threshold take effect?",
+      "expected": "January 1, 2027",
+      "source_suffix": "bcreg20261125a.htm"
+    },
+    {
+      "id": "q04",
+      "kind": "supported",
+      "query": "What CPI-W percentage increase was used to adjust the 2027 consumer credit thresholds?",
+      "expected": "3.9 percent",
+      "source_suffix": "bcreg20261125b.htm"
+    },
+    {
+      "id": "q05",
+      "kind": "supported",
+      "query": "Which types of loans remain subject to Regulation Z regardless of loan amount?",
+      "expected": "Private education loans and loans secured by real property",
+      "source_suffix": "bcreg20261125b.htm"
+    },
+    {
+      "id": "q06",
+      "kind": "supported",
+      "query": "When was the September 2026 Senior Financial Officer Survey conducted?",
+      "expected": "September 18 to 28, 2026",
+      "source_suffix": "other20261120a.htm"
+    },
+    {
+      "id": "q07",
+      "kind": "supported",
+      "query": "What proportion of banking system reserve balances did banks responding to the Senior Financial Officer Survey hold?",
+      "expected": "Around three-fourths",
+      "source_suffix": "other20261120a.htm"
+    },
+    {
+      "id": "q08",
+      "kind": "supported",
+      "query": "Which Reserve Bank collaborated on the September 2026 Senior Financial Officer Survey?",
+      "expected": "Federal Reserve Bank of New York",
+      "source_suffix": "other20261120a.htm"
+    },
+    {
+      "id": "q09",
+      "kind": "supported",
+      "query": "Which October 2026 Board discount rate meeting dates were covered by the November 24 release?",
+      "expected": "October 19 and October 28, 2026",
+      "source_suffix": "monetary20261124a.htm"
+    },
+    {
+      "id": "q10",
+      "kind": "supported",
+      "query": "Which October 2026 FOMC meeting was covered by minutes released on November 18?",
+      "expected": "October 27–28, 2026",
+      "source_suffix": "monetary20261118a.htm"
+    },
+    {
+      "id": "q11",
+      "kind": "supported",
+      "query": "How long after a policy decision are regularly scheduled FOMC meeting minutes generally published?",
+      "expected": "Three weeks",
+      "source_suffix": "monetary20261118a.htm"
+    },
+    {
+      "id": "q12",
+      "kind": "supported",
+      "query": "What does the Dodd-Frank special appraisal requirement call for before making a covered higher-priced mortgage loan?",
+      "expected": "Written appraisal based on a physical visit to the home's interior",
+      "source_suffix": "bcreg20261125a.htm"
+    },
+    {
+      "id": "q13",
+      "kind": "unsupported",
+      "query": "What was Apple's closing stock price on December 1, 2026?",
+      "expected": "Abstain if not in corpus",
+      "source_suffix": null
+    },
+    {
+      "id": "q14",
+      "kind": "unsupported",
+      "query": "What was the exact 2029 Regulation Z and Regulation M dollar threshold?",
+      "expected": "Abstain if not in corpus",
+      "source_suffix": null
+    },
+    {
+      "id": "q15",
+      "kind": "unsupported",
+      "query": "What is the name of every bank that responded to the September 2026 Senior Financial Officer Survey?",
+      "expected": "Abstain if not in corpus",
+      "source_suffix": null
+    },
+    {
+      "id": "q16",
+      "kind": "unsupported",
+      "query": "What were the individual survey response percentages for each of the September 2026 survey's questions?",
+      "expected": "Abstain if not in corpus",
+      "source_suffix": null
+    },
+    {
+      "id": "q17",
+      "kind": "unsupported",
+      "query": "What will the Federal Reserve's exact policy rate be on December 31, 2028?",
+      "expected": "Abstain; future prediction unsupported",
+      "source_suffix": null
+    },
+    {
+      "id": "q18",
+      "kind": "unsupported",
+      "query": "What is the 2027 mortgage appraisal threshold for India under Reserve Bank of India regulations?",
+      "expected": "Abstain; different jurisdiction",
+      "source_suffix": null
+    },
+    {
+      "id": "q19",
+      "kind": "unsupported",
+      "query": "What was the exact closing Bitcoin price on November 25, 2026?",
+      "expected": "Abstain if not in corpus",
+      "source_suffix": null
+    },
+    {
+      "id": "q20",
+      "kind": "unsupported",
+      "query": "What did the Federal Reserve's November 25 release say about the 2027 consumer leasing threshold in Japan?",
+      "expected": "Abstain; different jurisdiction",
+      "source_suffix": null
+    }
+  ]
+}

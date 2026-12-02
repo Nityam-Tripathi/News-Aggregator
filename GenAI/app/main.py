@@ -6,6 +6,7 @@ from .deployment import verify_deployment, EXPECTED_REVISION
 from .ingestion import ingest_articles
 from .answer_cache import answer_cache, cache_key
 from .extractive_fallback import extractive_excerpt
+from .evidence_selection import passage_candidates, selected_excerpt
 from .answer_quality import assess_answer, evidence_context, FALLBACK
 from fastapi.responses import StreamingResponse
 import json
@@ -13,7 +14,7 @@ from contextlib import aclosing
 from .models import Base, NewsArticle
 from .news_fetcher import fetch_news, fetch_news_query
 from .embeddings import generate_embedding
-from .rag_pipeline import generate_answer, stream_answer, model_name, PROMPT_VERSION, correct_answer, correct_answer_async
+from .rag_pipeline import generate_answer, stream_answer, model_name, PROMPT_VERSION, correct_answer, correct_answer_async, select_evidence, select_evidence_async
 from .hybrid import search_articles
 from .scheduler import start_scheduler, stop_scheduler 
 
@@ -183,6 +184,11 @@ def try_excerpt(query, context, sources, quality):
         return None
     return extractive_excerpt(query, context, len(sources), quality.issues)
 
+def correction_candidates(query, context, sources, quality):
+    if os.getenv("ANSWER_EVIDENCE_SELECTION_ENABLED", "false").strip().lower() != "true":
+        return []
+    return passage_candidates(query, context, len(sources), quality.issues)
+
 def log_answer(endpoint, cache_status, quality, retried, started):
     answer_logger.info("answer_result endpoint=%s cache=%s quality=%s retried=%s elapsed_ms=%.1f",
                        endpoint, cache_status, quality, retried, (monotonic()-started)*1000)
@@ -215,10 +221,20 @@ def ask(query: str = Query(..., min_length=1, max_length=500)):
             if correction_enabled():
                 retried = True
                 try:
-                    answer = correct_answer(query, context, quality.issues)
-                    quality = assess_answer(answer, context, len(sources))
-                    if not quality.accepted:
-                        answer_logger.info("answer_screening endpoint=json attempt=2 issues=%s", quality.issues)
+                    candidates = correction_candidates(query, context, sources, quality)
+                    if candidates:
+                        selection = select_evidence(query, candidates)
+                        excerpt = selected_excerpt(selection, candidates, context, len(sources))
+                        if excerpt is not None:
+                            log_answer("json", cache_status, "extractive", True, started)
+                            return {"query":query,"answer":excerpt,"sources":sources,"quality":"extractive",
+                                    "cache":cache_status,"retried":True}
+                        answer_logger.info("answer_evidence_selection endpoint=json status=no_valid_selection")
+                    else:
+                        answer = correct_answer(query, context, quality.issues)
+                        quality = assess_answer(answer, context, len(sources))
+                        if not quality.accepted:
+                            answer_logger.info("answer_screening endpoint=json attempt=2 issues=%s", quality.issues)
                 except Exception:
                     answer_logger.warning("answer_correction_failed endpoint=json")
             if not quality.accepted:
@@ -278,12 +294,23 @@ async def answer_events(query, context, sources):
             if correction_enabled():
                 retried = True
                 try:
-                    answer = await correct_answer_async(query, context, quality.issues)
-                    quality = assess_answer(answer, context, len(sources))
-                    if quality.accepted:
-                        yield sse("replace", {"text":answer})
+                    candidates = correction_candidates(query, context, sources, quality)
+                    if candidates:
+                        selection = await select_evidence_async(query, candidates)
+                        excerpt = selected_excerpt(selection, candidates, context, len(sources))
+                        if excerpt is not None:
+                            yield sse("replace", {"text":excerpt})
+                            log_answer("sse", "miss", "extractive", True, started)
+                            yield sse("done", {"quality":"extractive","cache":"miss","retried":True})
+                            return
+                        answer_logger.info("answer_evidence_selection endpoint=sse status=no_valid_selection")
                     else:
-                        answer_logger.info("answer_screening endpoint=sse attempt=2 issues=%s", quality.issues)
+                        answer = await correct_answer_async(query, context, quality.issues)
+                        quality = assess_answer(answer, context, len(sources))
+                        if quality.accepted:
+                            yield sse("replace", {"text":answer})
+                        else:
+                            answer_logger.info("answer_screening endpoint=sse attempt=2 issues=%s", quality.issues)
                 except Exception:
                     answer_logger.warning("answer_correction_failed endpoint=sse")
         if quality.status == "screened":

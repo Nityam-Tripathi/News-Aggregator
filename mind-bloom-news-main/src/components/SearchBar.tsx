@@ -49,7 +49,7 @@ const SearchBar = ({ onSearch, isLoading, large }: SearchBarProps) => {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onFocus={() => setShowRecent(true)}
-            placeholder="Ask about AI and technology news…"
+            placeholder="Ask anything about latest news..."
             className={`flex-1 bg-transparent outline-none placeholder:text-muted-foreground ml-3 ${large ? "text-lg" : "text-sm"}`}
           />
           {query && (
@@ -79,7 +79,7 @@ const SearchBar = ({ onSearch, isLoading, large }: SearchBarProps) => {
             exit={{ opacity: 0, y: -4 }}
             className="absolute z-50 top-full mt-2 w-full bg-card border border-border rounded-xl shadow-lg overflow-hidden"
           >
-            <div className="px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">Suggested searches</div>
+            <div className="px-4 py-2 text-xs font-medium text-muted-foreground uppercase tracking-wide">Recent Searches</div>
             {recentSearches.map((s) => (
               <button key={s} onClick={() => handleRecentClick(s)} className="flex items-center gap-3 w-full px-4 py-2.5 hover:bg-muted/60 transition-colors text-sm text-left">
                 <Clock size={14} className="text-muted-foreground shrink-0" />

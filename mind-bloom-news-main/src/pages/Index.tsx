@@ -24,8 +24,7 @@ const API_BASE_URL =
 
 const Index = () => {
   const [articles, setArticles] = useState<NewsArticle[]>([]);
-  const [analytics, setAnalytics] = useState<{total: number; keywords: {word: string; count: number}[]} | null>(null);
-  const [analyticsError, setAnalyticsError] = useState(false);
+  const [analyticsData, setAnalyticsData] = useState<any[]>([]);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "done" | "error">("idle");
   const [currentQuery, setCurrentQuery] = useState("");
 
@@ -36,8 +35,7 @@ const Index = () => {
   // 🕒 Format Date
   const formatDate = (date?: string) => {
     if (!date) return "";
-    const value = new Date(date);
-    return Number.isNaN(value.getTime()) ? "" : value.toLocaleString();
+    return new Date(date).toLocaleString();
   };
 
   // 🔥 Fetch Trending News
@@ -66,22 +64,36 @@ const Index = () => {
     fetchNews();
   }, []);
 
-  const fetchAnalytics = useCallback(async () => {
-    setAnalyticsError(false);
-    try {
-      const response = await fetch(`${API_BASE_URL}/analytics/summary`);
-      if (!response.ok) throw new Error("Analytics unavailable");
-      const summary = await response.json();
-      if (!Number.isInteger(summary.total) || !Array.isArray(summary.keywords)) {
-        throw new Error("Invalid analytics response");
+  // 🔥 Fetch Analytics
+  useEffect(() => {
+    const fetchAnalytics = async () => {
+      try {
+        const res = await fetch(`${API_BASE_URL}/analytics`);
+        const data = await res.json();
+        setAnalyticsData(data);
+      } catch (error) {
+        console.error("Analytics fetch error:", error);
       }
-      setAnalytics(summary);
-    } catch {
-      setAnalyticsError(true);
-    }
+    };
+
+    fetchAnalytics();
   }, []);
 
-  useEffect(() => { void fetchAnalytics(); }, [fetchAnalytics]);
+  // 🧠 Keywords
+  const getTopKeywords = () => {
+    if (!Array.isArray(analyticsData)) return [];
+    const text = analyticsData.map((a) => a.title + " " + a.content).join(" ");
+    const words = text.toLowerCase().split(/\W+/);
+
+    const freq: any = {};
+    words.forEach((w) => {
+      if (w.length > 4) freq[w] = (freq[w] || 0) + 1;
+    });
+
+    return Object.entries(freq)
+      .sort((a: any, b: any) => b[1] - a[1])
+      .slice(0, 6);
+  };
 
   // 🔥 Search
   const handleSearch = useCallback(async (query: string) => {
@@ -189,32 +201,11 @@ const Index = () => {
 
         {searchState === "error" && <ErrorMessage />}
 
-        <section id="analytics" aria-labelledby="analytics-title">
-          <h2 id="analytics-title" className="text-xl font-bold mb-3">News Analytics</h2>
-          <div className="bg-card text-card-foreground border border-border p-4 rounded-xl" aria-live="polite">
-            {analyticsError ? (
-              <p>Analytics could not load. <button className="underline" onClick={fetchAnalytics}>Retry</button></p>
-            ) : analytics ? (
-              <>
-                <p><strong>{analytics.total}</strong> AI and technology articles</p>
-                <h3 className="font-semibold mt-3 mb-2">Top Keywords</h3>
-                {analytics.keywords.length ? (
-                  <ul className="flex flex-wrap gap-2">
-                    {analytics.keywords.map(({ word, count }) => (
-                      <li key={word} className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm">{word} ({count})</li>
-                    ))}
-                  </ul>
-                ) : <p>Keywords appear after the first matching articles arrive.</p>}
-              </>
-            ) : <p>Loading analytics…</p>}
-          </div>
-        </section>
-
         {/* Trending */}
-        <section id="headlines">
+        <section>
           <div className="flex items-center gap-2 mb-6">
             <TrendingUp size={20} />
-            <h2 className="text-xl font-bold">AI and Technology News</h2>
+            <h2 className="text-xl font-bold">Trending News</h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
@@ -236,7 +227,31 @@ const Index = () => {
           </div>
         </section>
 
+        {/* Analytics */}
+        <section>
+          <h2 className="text-xl font-bold mb-4">📊 News Analytics</h2>
 
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div className="bg-white p-4 rounded-xl shadow">
+              <h3 className="text-sm text-muted-foreground">Total Articles</h3>
+              <p className="text-2xl font-bold">{analyticsData.length}</p>
+            </div>
+
+            <div className="bg-white p-4 rounded-xl shadow col-span-2">
+              <h3 className="text-sm text-muted-foreground mb-2">Top Keywords</h3>
+              <div className="flex flex-wrap gap-2">
+                {getTopKeywords().map(([word, count]: any, i: number) => (
+                  <span
+                    key={i}
+                    className="px-3 py-1 bg-primary/10 text-primary rounded-full text-sm"
+                  >
+                    {word} ({count})
+                  </span>
+                ))}
+              </div>
+            </div>
+          </div>
+        </section>
 
       </div>
     </div>

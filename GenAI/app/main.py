@@ -13,7 +13,8 @@ import os
 
 from fastapi.middleware.cors import CORSMiddleware
 
-from sqlalchemy import text
+from .topics import TOPIC_PATTERN, article_keywords
+from sqlalchemy import text, func
 
 app = FastAPI()
 
@@ -55,6 +56,11 @@ def get_db():
         yield db
     finally:
         db.close()
+
+
+def technology_filter():
+    article_text = func.concat_ws(" ", NewsArticle.title, NewsArticle.content)
+    return article_text.op("~*")(r"\m(" + TOPIC_PATTERN + r")\M")
 
 
 @app.post("/ingest")
@@ -182,7 +188,7 @@ def ask(query: str):
         # 🔍 Semantic Search using pgvector cosine distance
         query_embedding = generate_embedding(query)
 
-        results = db.query(NewsArticle).order_by(
+        results = db.query(NewsArticle).filter(technology_filter()).order_by(
             NewsArticle.embedding.cosine_distance(query_embedding)
         ).limit(5).all()
 
@@ -203,7 +209,7 @@ def ask(query: str):
                     "title": a.title,
                     "url": a.url,
                     "image": a.image_url,
-                    "published_at": str(a.published_at)
+                    "published_at": a.published_at
                 }
                 for a in results
             ]
@@ -215,11 +221,10 @@ def ask(query: str):
 
 @app.get("/top-news")
 def top_news():
-    fresh = fetch_news()
     db = SessionLocal()
     try:
-        articles = db.query(NewsArticle).order_by(
-            NewsArticle.id.desc()
+        articles = db.query(NewsArticle).filter(technology_filter()).order_by(
+            NewsArticle.published_at.desc().nullslast(), NewsArticle.id.desc()
         ).limit(10).all()
 
         return [
@@ -228,7 +233,7 @@ def top_news():
                 "url": a.url,
                 "image": a.image_url,
                 "content": a.content,
-                "published_at": str(a.published_at)
+                "published_at": a.published_at
             }
             for a in articles
         ]
@@ -240,7 +245,7 @@ def top_news():
 def analytics():
     db = SessionLocal()
     try:
-        articles = db.query(NewsArticle).all()
+        articles = db.query(NewsArticle.title, NewsArticle.content).filter(technology_filter()).all()
 
         return [
             {"title": a.title, "content": a.content}
@@ -248,6 +253,21 @@ def analytics():
         ]
     finally:
         db.close()
+
+
+@app.get("/analytics/summary")
+def analytics_summary():
+    with SessionLocal() as db:
+        rows = db.query(NewsArticle.title, NewsArticle.content).filter(technology_filter())
+        counts = Counter()
+        total = 0
+        for title, content in rows.yield_per(500):
+            total += 1
+            counts.update(article_keywords(title, content))
+        return {
+            "total": total,
+            "keywords": [{"word": word, "count": count} for word, count in counts.most_common(6)],
+        }
 
 
 @app.get("/trending")
@@ -258,6 +278,7 @@ def trending():
         time_limit = datetime.utcnow() - timedelta(hours=24)
 
         articles = db.query(NewsArticle).filter(
+            technology_filter(),
             NewsArticle.published_at != None,
             NewsArticle.published_at >= time_limit
         ).all()

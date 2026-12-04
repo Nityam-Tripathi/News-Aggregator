@@ -1,5 +1,4 @@
-import { Home, TrendingUp, Brain, Cpu, Trophy, BarChart3, Newspaper } from "lucide-react";
-import { NavLink } from "@/components/NavLink";
+import { Home, TrendingUp, BarChart3, Newspaper } from "lucide-react";
 import {
   Sidebar,
   SidebarContent,
@@ -14,14 +13,8 @@ import {
 
 const mainItems = [
   { title: "Home", url: "/", icon: Home },
-  { title: "Trending", url: "/trending", icon: TrendingUp },
-];
-
-const categoryItems = [
-  { title: "AI", url: "/category/ai", icon: Brain },
-  { title: "Technology", url: "/category/tech", icon: Cpu },
-  { title: "Sports", url: "/category/sports", icon: Trophy },
-  { title: "Business", url: "/category/business", icon: BarChart3 },
+  { title: "AI and Technology", url: "/#headlines", icon: TrendingUp },
+  { title: "Analytics", url: "/#analytics", icon: BarChart3 },
 ];
 
 export function AppSidebar() {
@@ -47,10 +40,10 @@ export function AppSidebar() {
               {mainItems.map((item) => (
                 <SidebarMenuItem key={item.title}>
                   <SidebarMenuButton asChild>
-                    <NavLink to={item.url} end className="hover:bg-muted/50" activeClassName="bg-muted text-primary font-medium">
+                    <a href={item.url} aria-label={item.title} className="hover:bg-muted/50">
                       <item.icon className="mr-2 h-4 w-4" />
                       {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
+                    </a>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ))}
@@ -58,23 +51,6 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
 
-        <SidebarGroup>
-          <SidebarGroupLabel>Categories</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {categoryItems.map((item) => (
-                <SidebarMenuItem key={item.title}>
-                  <SidebarMenuButton asChild>
-                    <NavLink to={item.url} className="hover:bg-muted/50" activeClassName="bg-muted text-primary font-medium">
-                      <item.icon className="mr-2 h-4 w-4" />
-                      {!collapsed && <span>{item.title}</span>}
-                    </NavLink>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
       </SidebarContent>
     </Sidebar>
   );

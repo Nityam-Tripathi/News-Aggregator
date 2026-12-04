@@ -36,6 +36,7 @@ def ingest_news():
             content=content,
             url=article.get("url"),
             image_url=article.get("urlToImage"),
+            published_at=datetime.fromisoformat(article["publishedAt"].replace("Z", "+00:00")) if article.get("publishedAt") else None,
             embedding=embedding
         )
 
@@ -61,10 +62,9 @@ def ping_server():
 def start_scheduler():
     scheduler = BackgroundScheduler()
     
-    ingest_news()
 
     # Run every 10 minutes
-    scheduler.add_job(ingest_news, "interval", minutes=10)
+    scheduler.add_job(ingest_news, "interval", minutes=10, next_run_time=datetime.now())
     scheduler.add_job(ping_server, "interval", minutes=10)
 
     scheduler.start()

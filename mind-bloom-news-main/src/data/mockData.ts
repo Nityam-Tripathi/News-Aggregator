@@ -116,7 +116,7 @@ export const categories = [
 
 export const recentSearches = [
   "Latest AI developments",
-  "Stock market today",
-  "SpaceX launch updates",
-  "Premier League standings",
+  "Semiconductor news",
+  "Cybersecurity news",
+  "Robotics updates",
 ];

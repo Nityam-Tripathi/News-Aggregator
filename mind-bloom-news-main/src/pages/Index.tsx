@@ -198,10 +198,16 @@ const Index = () => {
           </div>
         )}
 
+        {searchState === "error" && (
+          <p role="alert" className="text-center">
+            {sources.length > 0 ? "The AI answer is unavailable. You can still read the matching articles below." : errorMessage}
+          </p>
+        )}
+
         {/* Answer */}
-        {(searchState === "done" || searchState === "streaming") && (
+        {(searchState === "done" || searchState === "streaming" || (searchState === "error" && sources.length > 0)) && (
           <div className="space-y-6">
-            <AnswerSection answer={displayedAnswer} query={currentQuery} sourceCount={sources.length} provisional={searchState === "streaming"} />
+            {searchState !== "error" && <AnswerSection answer={displayedAnswer} query={currentQuery} sourceCount={sources.length} provisional={searchState === "streaming"} />}
             {searchState === "streaming" && <p role="status" className="text-sm text-muted-foreground">Generating answer…</p>}
 
             <div>
@@ -227,8 +233,6 @@ const Index = () => {
             </div>
           </div>
         )}
-
-        {searchState === "error" && <p role="alert" className="text-destructive text-center">{errorMessage}</p>}
 
         {/* Trending */}
         <section>
